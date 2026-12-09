@@ -131,7 +131,7 @@ async function handleGithubStart(request, env) {
 
   const authorize = new URL("https://github.com/login/oauth/authorize");
   authorize.searchParams.set("client_id", env.GITHUB_CLIENT_ID);
-  authorize.searchParams.set("redirect_uri", `${url.origin}/auth/github/callback`);
+  authorize.searchParams.set("redirect_uri", `${callbackOrigin(url, env)}/auth/github/callback`);
   authorize.searchParams.set("scope", "read:user");
   authorize.searchParams.set("state", state);
 
@@ -193,6 +193,14 @@ async function handleGithubCallback(request, env) {
       html_url: profile.html_url ?? null,
     },
   });
+}
+
+// GitHub has to call back an origin the user's browser can actually reach.
+// Behind the preview proxy the request URL carries the sandbox-internal host,
+// so the configured public origin wins when it is set.
+function callbackOrigin(url, env) {
+  const configured = (env.PUBLIC_ORIGIN || "").trim().replace(/\/+$/, "");
+  return configured || url.origin;
 }
 
 function normalizeReturnOrigin(value) {
