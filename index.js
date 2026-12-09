@@ -26,6 +26,8 @@ export default {
         endpoints: {
           webhook: "POST /webhook",
           health: "GET /health",
+          githubSignIn: "GET /auth/github/start?return=<origin>",
+          githubCallback: "GET /auth/github/callback",
         },
         timestamp: new Date().toISOString(),
       });
@@ -33,6 +35,14 @@ export default {
 
     if (url.pathname === "/webhook") {
       return handleWebhook(request, env);
+    }
+
+    if (url.pathname === "/auth/github/start") {
+      return handleGithubStart(request, env);
+    }
+
+    if (url.pathname === "/auth/github/callback") {
+      return handleGithubCallback(request, env);
     }
 
     return new Response("Not Found", { status: 404 });
@@ -86,6 +96,139 @@ async function handleWebhook(request, env) {
   }
 
   return Response.json({ ok: true, event, deliveryId, result });
+}
+
+// ─── GitHub OAuth (user sign-in) ─────────────────────────────────
+
+const OAUTH_STATE_TTL_SECONDS = 600;
+
+// Starts the GitHub OAuth flow. The caller passes the origin of the app window
+// that will receive the result, which is stashed in KV and validated again on
+// the callback so the signed-in profile is only ever sent back to it.
+async function handleGithubStart(request, env) {
+  const url = new URL(request.url);
+  const returnOrigin = normalizeReturnOrigin(url.searchParams.get("return"));
+
+  if (!returnOrigin) {
+    return Response.json(
+      { error: "A valid return origin is required (http(s) origin on port 3000)." },
+      { status: 400 }
+    );
+  }
+
+  if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) {
+    return authRedirect(returnOrigin, {
+      ok: false,
+      error:
+        "GitHub sign-in is not configured on the server yet (GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET).",
+    });
+  }
+
+  const state = crypto.randomUUID();
+  await env.ELNINJO_KV.put(`oauth:state:${state}`, returnOrigin, {
+    expirationTtl: OAUTH_STATE_TTL_SECONDS,
+  });
+
+  const authorize = new URL("https://github.com/login/oauth/authorize");
+  authorize.searchParams.set("client_id", env.GITHUB_CLIENT_ID);
+  authorize.searchParams.set("redirect_uri", `${callbackOrigin(url, env)}/auth/github/callback`);
+  authorize.searchParams.set("scope", "read:user");
+  authorize.searchParams.set("state", state);
+
+  return Response.redirect(authorize.toString(), 302);
+}
+
+async function handleGithubCallback(request, env) {
+  const url = new URL(request.url);
+  const code = url.searchParams.get("code");
+  const state = url.searchParams.get("state");
+  const denied = url.searchParams.get("error_description");
+
+  const stored = state ? await env.ELNINJO_KV.get(`oauth:state:${state}`) : null;
+  if (state) await env.ELNINJO_KV.delete(`oauth:state:${state}`);
+
+  const returnOrigin = normalizeReturnOrigin(stored);
+  const fail = (message) => authRedirect(returnOrigin, { ok: false, error: message });
+
+  if (denied) return fail(denied);
+  if (!code || !state || !stored || !returnOrigin) {
+    return fail("The sign-in request expired. Please try again.");
+  }
+  if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) {
+    return fail("GitHub sign-in is not configured on the server.");
+  }
+
+  const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify({
+      client_id: env.GITHUB_CLIENT_ID,
+      client_secret: env.GITHUB_CLIENT_SECRET,
+      code,
+    }),
+  });
+  const tokenData = await tokenResponse.json().catch(() => ({}));
+  if (!tokenResponse.ok || !tokenData.access_token) {
+    return fail(tokenData.error_description || "GitHub rejected the sign-in.");
+  }
+
+  const userResponse = await fetch("https://api.github.com/user", {
+    headers: {
+      Authorization: `Bearer ${tokenData.access_token}`,
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+    },
+  });
+  if (!userResponse.ok) return fail("Could not read your GitHub profile.");
+  const profile = await userResponse.json();
+
+  // The access token never leaves the worker; only the public profile travels
+  // back to the app in the URL fragment.
+  return authRedirect(returnOrigin, {
+    ok: true,
+    user: {
+      login: profile.login,
+      name: profile.name ?? null,
+      avatar_url: profile.avatar_url ?? null,
+      html_url: profile.html_url ?? null,
+    },
+  });
+}
+
+// GitHub has to call back an origin the user's browser can actually reach.
+// Behind the preview proxy the request URL carries the sandbox-internal host,
+// so the configured public origin wins when it is set.
+function callbackOrigin(url, env) {
+  const configured = (env.PUBLIC_ORIGIN || "").trim().replace(/\/+$/, "");
+  return configured || url.origin;
+}
+
+function normalizeReturnOrigin(value) {
+  if (!value) return null;
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    if (parsed.pathname !== "/" || parsed.search || parsed.hash) return null;
+    const allowed = parsed.hostname === "localhost" || parsed.hostname.startsWith("3000-");
+    return allowed ? parsed.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+// Sends the browser back to the app window with the result in the URL
+// fragment: #github_user=<json> on success, #github_error=<message> otherwise.
+function authRedirect(origin, payload) {
+  if (!origin) {
+    return new Response("Sign-in could not be completed. Please return to the app.", {
+      status: 400,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
+  const target = new URL(origin);
+  const value = payload.ok ? JSON.stringify(payload.user) : payload.error;
+  target.hash = `${payload.ok ? "github_user" : "github_error"}=${encodeURIComponent(value)}`;
+  return Response.redirect(target.toString(), 302);
 }
 
 // ─── Event Handlers ──────────────────────────────────────────────

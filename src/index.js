@@ -2,11 +2,24 @@ const encoder = new TextEncoder();
 
 export default {
   async fetch(request, env) {
+    return withCors(await route(request, env));
+  },
+};
+
+async function route(request, env) {
     const url = new URL(request.url);
     const method = request.method.toUpperCase();
 
+    if (method === "OPTIONS") {
+      return new Response(null, { status: 204 });
+    }
+
     if (url.pathname === "/posts") {
       if (method === "GET") {
+        if (url.searchParams.get("all") === "1") {
+          if (!(await isAuthorized(request, env))) return unauthorized();
+          return Response.json(await listAllPosts(env.DB));
+        }
         return Response.json(await listPublishedPosts(env.DB));
       }
       if (method === "POST") {
@@ -44,9 +57,21 @@ export default {
       return methodNotAllowed("GET, PUT, DELETE");
     }
 
-    return Response.json({ error: "Not found" }, { status: 404 });
-  },
-};
+  return Response.json({ error: "Not found" }, { status: 404 });
+}
+
+function withCors(response) {
+  const headers = new Headers(response.headers);
+  headers.set("Access-Control-Allow-Origin", "*");
+  headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+  headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  headers.set("Access-Control-Max-Age", "86400");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
 
 async function isAuthorized(request, env) {
   const authorization = request.headers.get("Authorization") ?? "";
@@ -77,6 +102,17 @@ async function listPublishedPosts(db) {
       `SELECT id, slug, title, body, status, created_at, updated_at
        FROM posts
        WHERE status = 'published'
+       ORDER BY created_at DESC`
+    )
+    .all();
+  return results;
+}
+
+async function listAllPosts(db) {
+  const { results } = await db
+    .prepare(
+      `SELECT id, slug, title, body, status, created_at, updated_at
+       FROM posts
        ORDER BY created_at DESC`
     )
     .all();
