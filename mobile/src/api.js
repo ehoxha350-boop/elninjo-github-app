@@ -1,6 +1,6 @@
 const FALLBACK_BASE_URL = "http://localhost:8787";
 
-function baseUrl() {
+export function apiBaseUrl() {
   const configured = process.env.EXPO_PUBLIC_API_URL;
   if (configured) return configured.replace(/\/$/, "");
 
@@ -20,7 +20,7 @@ async function request(path, { method = "GET", body, token } = {}) {
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const response = await fetch(baseUrl() + path, {
+  const response = await fetch(apiBaseUrl() + path, {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),

@@ -6,6 +6,7 @@ import { colors, fonts } from "../theme";
 const TABS = [
   { id: "feed", label: "Feed" },
   { id: "manage", label: "Manage" },
+  { id: "account", label: "Account" },
 ];
 
 export default function TabBar({ active, onChange }) {

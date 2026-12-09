@@ -1,12 +1,14 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 
 import TabBar from "./src/components/TabBar";
+import AccountScreen from "./src/screens/AccountScreen";
 import EditorScreen from "./src/screens/EditorScreen";
 import FeedScreen from "./src/screens/FeedScreen";
 import ManageScreen from "./src/screens/ManageScreen";
 import PostScreen from "./src/screens/PostScreen";
+import { readGithubAuthResult, startGithubSignIn } from "./src/githubAuth";
 import { colors } from "./src/theme";
 
 const isWeb = Platform.OS === "web";
@@ -15,9 +17,24 @@ export default function App() {
   const [route, setRoute] = useState({ name: "feed" });
   const [token, setToken] = useState(null);
   const [version, setVersion] = useState(0);
+  const [githubUser, setGithubUser] = useState(null);
+  const [authError, setAuthError] = useState(null);
+
+  useEffect(() => {
+    const result = readGithubAuthResult();
+    if (!result) return;
+    if (result.user) {
+      setGithubUser(result.user);
+      setAuthError(null);
+    } else {
+      setAuthError(result.error);
+    }
+    setRoute({ name: "account" });
+  }, []);
 
   const refresh = useCallback(() => setVersion((value) => value + 1), []);
-  const showTabs = route.name === "feed" || route.name === "manage";
+  const showTabs =
+    route.name === "feed" || route.name === "manage" || route.name === "account";
 
   let screen = null;
   if (route.name === "feed") {
@@ -36,6 +53,18 @@ export default function App() {
         onLock={() => setToken(null)}
         onNewPost={() => setRoute({ name: "editor", post: null })}
         onEditPost={(post) => setRoute({ name: "editor", post })}
+      />
+    );
+  } else if (route.name === "account") {
+    screen = (
+      <AccountScreen
+        user={githubUser}
+        error={authError}
+        onSignIn={() => {
+          setAuthError(null);
+          startGithubSignIn();
+        }}
+        onSignOut={() => setGithubUser(null)}
       />
     );
   } else if (route.name === "post") {
