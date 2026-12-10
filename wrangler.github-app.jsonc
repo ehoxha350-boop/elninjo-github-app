@@ -1,0 +1,12 @@
+{
+  // GitHub App worker (index.js): webhooks, GitHub OAuth and installation tokens.
+  "name": "elninjo-github-app",
+  "main": "index.js",
+  "compatibility_date": "2025-01-01",
+  // Create the namespace once with
+  //   npx wrangler kv namespace create ELNINJO_KV
+  // and paste the id it prints below (OAuth state and token cache live there).
+  // "kv_namespaces": [
+  //   { "binding": "ELNINJO_KV", "id": "<namespace-id>" }
+  // ]
+}
