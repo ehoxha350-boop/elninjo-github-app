@@ -22,4 +22,35 @@ npx wrangler secret put ADMIN_TOKEN
 
 ## Deploy
 
-Cloudflare Workers Builds handles deploy on push to `main`.
+Two Workers deploy from `main` through Cloudflare Workers Builds, each with its
+own config file:
+
+| Worker | entry | config | deploy command |
+| --- | --- | --- | --- |
+| Posts API | `src/index.js` | `wrangler.jsonc` | `npx wrangler deploy` |
+| GitHub App | `index.js` | `wrangler.github-app.jsonc` | `npx wrangler deploy --config wrangler.github-app.jsonc` |
+
+Apply the D1 schema to the remote database once:
+
+```sh
+npx wrangler d1 execute DB --remote --file migrations/0001_init.sql
+```
+
+The GitHub App worker keeps OAuth state and installation tokens in KV. Create the
+namespace once, then uncomment the `kv_namespaces` block in
+`wrangler.github-app.jsonc` with the id it prints:
+
+```sh
+npx wrangler kv namespace create ELNINJO_KV
+```
+
+Secrets are set per Worker and never committed:
+
+```sh
+npx wrangler secret put ADMIN_TOKEN
+npx wrangler secret put GITHUB_APP_ID --config wrangler.github-app.jsonc
+npx wrangler secret put GITHUB_PRIVATE_KEY --config wrangler.github-app.jsonc
+npx wrangler secret put GITHUB_WEBHOOK_SECRET --config wrangler.github-app.jsonc
+npx wrangler secret put GITHUB_CLIENT_ID --config wrangler.github-app.jsonc
+npx wrangler secret put GITHUB_CLIENT_SECRET --config wrangler.github-app.jsonc
+```

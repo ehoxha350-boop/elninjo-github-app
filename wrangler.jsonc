@@ -1,10 +1,12 @@
 {
-  // ...
+  // Posts API worker (src/index.js): D1-backed CMS routes.
+  "name": "elninjo-posts-api",
+  "main": "src/index.js",
+  "compatibility_date": "2025-01-01",
   "d1_databases": [
     {
-      "binding": "tt",
+      "binding": "DB",
       "database_id": "13ddf7b1-bf5a-44e8-b2cf-c3c088ca14e1"
     }
-  ],
-  // ...
+  ]
 }
