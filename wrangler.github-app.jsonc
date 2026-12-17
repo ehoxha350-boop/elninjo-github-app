@@ -3,6 +3,13 @@
   "name": "elninjo-github-app",
   "main": "index.js",
   "compatibility_date": "2025-01-01",
+  // Same D1 database as the posts API: holds github_events / github_installations.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_id": "13ddf7b1-bf5a-44e8-b2cf-c3c088ca14e1"
+    }
+  ],
   // Create the namespace once with
   //   npx wrangler kv namespace create ELNINJO_KV
   // and paste the id it prints below (OAuth state and token cache live there).

@@ -34,7 +34,10 @@ Apply the D1 schema to the remote database once:
 
 ```sh
 npx wrangler d1 execute DB --remote --file migrations/0001_init.sql
+npx wrangler d1 execute DB --remote --file migrations/0002_github_events.sql
 ```
+
+Both Workers bind the same D1 database as `DB`.
 
 The GitHub App worker keeps OAuth state and installation tokens in KV. Create the
 namespace once, then uncomment the `kv_namespaces` block in
