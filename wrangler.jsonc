@@ -8,5 +8,28 @@
       "binding": "DB",
       "database_id": "13ddf7b1-bf5a-44e8-b2cf-c3c088ca14e1"
     }
-  ]
+{
+  // ...
+  "d1_databases": [
+    {
+      "binding": "avi",
+      "database_id": "7d926579-ebee-4b12-b704-60e4a381d4e2"
+    },
+    {
+      "binding": "soft",
+      "database_id": "c3324186-4054-49d5-909f-8142fe2713d0"
+    },
+    {
+      "binding": "via",
+      "database_id": "0de55647-3ed7-4f4f-8624-050af88cb966"
+    },
+    {
+      "binding": "vian",
+      "database_id": "13ddf7b1-bf5a-44e8-b2cf-c3c088ca14e1"
+    }
+  ],
+  // ...
+} 
+]
+}
 }
