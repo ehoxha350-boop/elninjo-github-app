@@ -29,7 +29,7 @@
   // ...
 {
   // ...
-  "d1_databases": [
+  "d1_databases" [
     {
       "binding": "vis",
       "database_id": "c3324186-4054-49d5-909f-8142fe2713d0"
